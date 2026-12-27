@@ -34,6 +34,16 @@ Use real public synthetic reports, official Playwright documentation, and explic
 - [ ] **Portable summary UX.** Test the current self-contained HTML diagnostic with tiny screens, keyboard and screen readers; compare text/JSON versus HTML for a QA recipient. Keep output non-executable and private by default. Add no raw traces, DOM snapshots, credentials or screenshots automatically.
 - [ ] **CI integration and real-world demand.** Pilot an opt-in local workflow that audits a synthetic report and attaches only the reviewed diagnostic. Review actual user requests and support cost before adding provider-specific exporters or an installed CLI.
 
+### Research findings — 27 Dec 2026: opt-in CI diagnostic sharing
+
+**Decision: document an optional GitHub Actions example before considering a dedicated Action.** The Playwright default example uploads the entire report directory, which can retain sensitive source, traces, and tokens. Existing reporters and redactors solve related but different problems. ReportCapsule's role is to preflight an existing report and create a narrow numbered diagnostic, not certify redaction or publish raw artifacts.
+
+A trusted workflow can run the scanner after tests finish (including failure, excluding cancellation), preserve its exit status, and write exactly one HTML diagnostic into runner temporary storage. An explicitly opted-in step uploads only that file with short retention and a missing-file error; no default uploads. Inspect real diagnostics before enabling public artifact sharing: counts and positions can themselves be sensitive. No automatic trace, screenshot, or source upload.
+
+Acceptance: with a pinned synthetic Playwright report fixture, off means zero uploaded assets; on means only the diagnostic. Complete input exits 0. Missing attachment and unknown entrypoint exit 1 without concealing the failed job. A synthetic source-only marker must not appear in the report. Verify offline rendering. Do not promise this recipe has been run until actual CI evidence exists.
+
+Sources: [Playwright CI](https://playwright.dev/docs/ci), [Playwright artifact guidance](https://playwright.dev/docs/ci-intro#properly-handling-secrets), [GitHub expressions](https://docs.github.com/en/actions/reference/workflows-and-actions/expressions), [upload-artifact](https://github.com/actions/upload-artifact#usage), [artifact access](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts), [Monocart](https://github.com/cenfun/monocart-reporter), [pw-sanitizer](https://github.com/4M01/pw-sanitizer).
+
 ## Deferred / out of scope
 
 - [ ] Standalone JSON reporter, blob and custom reporter formats need their own documented layouts and real fixtures before support can be considered.

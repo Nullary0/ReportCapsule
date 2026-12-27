@@ -11,13 +11,15 @@ Start from `dev` and run `python3 -I tests/test_cli.py`. Try the sample with `py
 
 - [x] **0.3.1** Reject unsupported inline summary attachment shapes. Checked an actual synthetic Playwright Test 1.60.0 multi-file report with one retry. A reduced fixture checks five references in summary order and exact positions after removing a synthetic ZIP placeholder.
 
+- [x] Verified default HTML reports from Playwright Test 1.59.1 alongside 1.60.0. A two-file run checked one binary reference and one inline note. Removing the binary produced exit 1 at the same numbered position. The README records the tested versions.
+
 ## In development
 
 - [ ] **Review the 0.2.0 checkpoint.** Compare the HTML, JSON and text diagnostics on the same complete, missing and unknown samples. Confirm they agree on findings and exit status and review what the HTML omits. Capture any gaps before starting the next implementation.
 
 ## Planned
 
-1. [ ] **Verify more Playwright layouts.** The multi-file 1.60.0 retry fixture is covered in 0.3.1. Publish a small tested version and format matrix; do not claim trace viewer validation from a synthetic ZIP reference. Add another Playwright version only after repeating the fixture check against it.
+1. [ ] **Verify more Playwright layouts.** The multi-file 1.60.0 retry fixture is covered in 0.3.1. Maintain the tested version matrix in the README and extend it only with generated fixtures; do not claim trace viewer validation from a synthetic ZIP reference. Add another Playwright version only after repeating the fixture check against it.
 2. [ ] **Improve diagnosis of missing and unsafe references.** Check whether the existing numbers are enough to locate a missing attachment in the multi-file fixture. Add fixed explanations where needed, such as “external URL” or “symlink,” without printing the input. Tests must distinguish missing from unsafe and keep filenames, URLs and tokens out of each output format.
 3. [ ] **Validate macOS and the offline HTML.** Run the opt-in macOS GitHub Actions job and verify the actual regression and export steps and test count before listing macOS as verified. Add a repeatable browser smoke check against synthetic HTML for no network requests, readable content at narrow widths and 200% zoom, sensible heading order, and clear status text without color. Keep browser tooling outside the runtime.
 4. [ ] **Evaluate a machine-readable export manifest.** First check whether the existing `--json` output meets the need. If a separate manifest is useful, define a versioned allowlist of numbered findings, counts and omission statuses. Verify the output against the checked references and assert it contains no source paths or payloads. A checksum may cover the emitted diagnostic bytes and detect a changed export. Verifying attachment bytes would require reading them and falls outside this proposal.

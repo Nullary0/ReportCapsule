@@ -31,3 +31,19 @@ present. Only attachment paths, names, types, test IDs, result ordering,
 file IDs, project names and total test count are retained. The test creates
 dummy files for the three references. No raw attachments or viewer code are
 copied into this fixture; the dummy ZIP is not a trace file.
+
+## Playwright Test 1.59.1 fixture
+
+`playwright-1.59.1/index.html` comes from the official
+`@playwright/test@1.59.1` npm package. Use the single-file example above
+as two specs, putting the seven-byte binary attachment in `alpha.spec.js`
+and the inline text attachment in `beta.spec.js`. The text body in this
+fixture is `synthetic note`. Run both with
+`PLAYWRIGHT_HTML_OPEN=never npx playwright test --reporter=html --workers=1`.
+No browser binaries are needed.
+
+The original report returned exit 0 with a present binary and inline
+note. Removing the binary from a copy returned exit 1 with position
+`[1, 1, 1, 1]` marked missing. The reduced fixture retains only the
+metadata used by the scanner. Its regression test reuses the identical
+synthetic binary from the complete fixture.

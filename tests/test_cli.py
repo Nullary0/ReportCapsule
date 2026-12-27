@@ -176,6 +176,18 @@ class Preflight(unittest.TestCase):
             self.assertEqual(result["entry"], "unknown")
             self.assertEqual(result["attachments"], [])
 
+    def test_playwright_1_59_1_layout(self):
+        source = HERE / "fixtures" / "playwright-1.59.1" / "index.html"
+        shutil.copyfile(source, self.index)
+        expected = [
+            {"source": "entry", "number": 1, "status": "present", "position": [1, 1, 1, 1]},
+            {"source": "entry", "number": 2, "status": "inline", "position": [2, 1, 1, 1]},
+        ]
+        self.assertEqual(self.check(0)["attachments"], expected)
+        self.asset.unlink()
+        expected[0]["status"] = "missing"
+        self.assertEqual(self.check()["attachments"], expected)
+
     def test_real_multi_file_retry_layout(self):
         source = HERE / "fixtures" / "multi-retry" / "index.html"
         shutil.copyfile(source, self.index)

@@ -20,6 +20,17 @@ Start from `dev` and run `python3 -I tests/test_cli.py`. Try the sample with `py
 5. [ ] **Document an opt-in CI example.** After the supported layout and export rules are clear, show a workflow using a synthetic report. Run preflight after the test step, preserve failures and retain only generated diagnostics when the owner opts in. Check the artifact listing and confirm that a missing reference does not become a passing job. Require owner review before sharing an artifact.
 6. [ ] **Evaluate CLI packaging.** Keep the single-file command available. Add packaging only if installation or invocation poses a recurring problem. A candidate package must install into a clean environment with zero runtime dependencies and match the source script’s default output, export flags and exit codes.
 
+## Research / validation backlog
+
+Use real public synthetic reports, official Playwright documentation, and explicit data-omission notes. Record build/drop decisions before broadening support.
+
+- [ ] **Report format compatibility.** Generate small Playwright HTML reports across supported versions, multiple test files, retries, shards, inline assets, relative attachments and trace references. Verify actual schema/ZIP markers and unknown version behavior; support only reproducible formats.
+- [ ] **Missing attachments and useful diagnostics.** Reproduce the broken standalone-report issue with real fixture files removed or moved. Test whether numbered findings are enough to locate a problem without exposing names/paths. Add constrained locating guidance only if it preserves privacy.
+- [ ] **Comparison with existing reporters/sanitizers.** Compare native HTML report, Playwright-reborn, Monocart, trace scrubbers and portable report packages. Choose a narrow preflight gap for existing reports rather than reinventing reporter output or claiming comprehensive privacy redaction.
+- [ ] **Safe artifact manifest and evidence completeness.** Evaluate hashing allowlisted metadata without opening raw attachments; inspect zip bombs, path traversal, symlink handling, duplicate paths and size caps. Build only a bounded manifest that explicitly distinguishes omitted, unchecked and missing files; do not certify assets are safe to share.
+- [ ] **Portable summary UX.** Test the current self-contained HTML diagnostic with tiny screens, keyboard and screen readers; compare text/JSON versus HTML for a QA recipient. Keep output non-executable and private by default. Add no raw traces, DOM snapshots, credentials or screenshots automatically.
+- [ ] **CI integration and real-world demand.** Pilot an opt-in local workflow that audits a synthetic report and attaches only the reviewed diagnostic. Review actual user requests and support cost before adding provider-specific exporters or an installed CLI.
+
 ## Deferred / out of scope
 
 - [ ] Standalone JSON reporter, blob and custom reporter formats need their own documented layouts and real fixtures before support can be considered.

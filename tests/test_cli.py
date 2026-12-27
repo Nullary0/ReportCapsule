@@ -1,0 +1,177 @@
+"""CLI regression tests. All changes happen in disposable fixture copies."""
+
+import base64
+import io
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+import zipfile
+
+HERE = Path(__file__).resolve().parent
+SCRIPT = HERE.parent / "reportcapsule.py"
+FIXTURE = HERE / "fixtures" / "complete"
+MARKER = b'<template id="playwrightReportBase64">data:application/zip;base64,'
+
+
+class Preflight(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name) / "report"
+        shutil.copytree(FIXTURE, self.root)
+        self.index = self.root / "index.html"
+        self.data = self.root / "data"
+        self.asset = next(self.data.iterdir())
+        self.manifest = self.root / "reportcapsule.json"
+
+    def run_cli(self, code, *options):
+        proc = subprocess.run(
+            [sys.executable, "-I", str(SCRIPT), str(self.root), *options],
+            text=True, capture_output=True, timeout=10)
+        self.assertEqual(proc.returncode, code, proc.stderr + proc.stdout)
+        self.assertEqual(proc.stderr, "")
+        self.assertNotIn("PRIVATE", proc.stdout)
+        self.assertNotIn(self.asset.name, proc.stdout)
+        return proc.stdout
+
+    def check(self, code=1):
+        output = json.loads(self.run_cli(code, "--json"))
+        self.assertEqual(output["passed"], code == 0)
+        self.assertTrue(output["review_required"])
+        self.assertEqual(output["files_included"], 0)
+        return output
+
+    def manifest_paths(self, paths):
+        self.manifest.write_text(json.dumps({"version": 1, "attachments": paths}))
+
+    def unpack(self):
+        raw = self.index.read_bytes().split(MARKER)[1].split(b"<")[0]
+        with zipfile.ZipFile(io.BytesIO(base64.b64decode(raw))) as archive:
+            return {k: json.loads(archive.read(k)) for k in archive.namelist()}
+
+    def repack(self, files):
+        stream = io.BytesIO()
+        with zipfile.ZipFile(stream, "w", zipfile.ZIP_DEFLATED) as archive:
+            for name, obj in files.items():
+                archive.writestr(name, json.dumps(obj))
+        self.index.write_bytes(MARKER + base64.b64encode(stream.getvalue()) + b"</template>")
+
+    def test_complete(self):
+        result = self.check(0)
+        self.assertEqual(result["manifest"], "absent")
+        self.assertEqual([a["status"] for a in result["attachments"]], ["present", "inline"])
+        self.assertEqual(result["attachments"][1]["position"], [1, 1, 1, 2])
+        self.assertIn("Human review required", self.run_cli(0))
+
+    def test_missing_entry_even_with_manifest(self):
+        self.index.unlink()
+        self.manifest_paths(["data/" + self.asset.name])
+        result = self.check()
+        self.assertEqual(result["entry"], "missing")
+        self.assertEqual(result["manifest"], "checked")
+
+    def test_missing_attachment(self):
+        self.asset.unlink()
+        self.assertIn("entry #1  missing", self.run_cli(1))
+
+    def test_additional_manifest(self):
+        self.manifest_paths(["PRIVATE.bin", "data/" + self.asset.name])
+        rows = self.check()["attachments"]
+        self.assertEqual(rows[2], {"source": "manifest", "number": 1, "status": "missing"})
+        (self.root / "PRIVATE.bin").write_bytes(b"PRIVATE")
+        self.check(0)
+
+    def test_unknown_html(self):
+        for markup in [b"<script>PRIVATE</script>", MARKER + b"bad</template>",
+                       self.index.read_bytes() * 2, MARKER + b"eA==</template>"]:
+            self.index.write_bytes(markup)
+            self.assertEqual(self.check()["entry"], "unknown")
+
+    def test_malformed_manifest(self):
+        for raw in ['{"version":2,"attachments":[]}', "[]", "{",
+                    '{"version":1,"version":1,"attachments":[]}',
+                    '{"version":1,"attachments":[null]}']:
+            self.manifest.write_text(raw)
+            self.assertEqual(self.check()["manifest"], "unknown")
+
+    def test_unsafe_paths(self):
+        paths = ["../PRIVATE", "data/../../PRIVATE", "/etc/passwd", "C:/file",
+                 r"\\host\file", "a\\b", "file:///PRIVATE", "https://example.invalid",
+                 "a/%2e%2e/b", "data//file", "./a", "CON.txt", "a:stream",
+                 ".env", "a.", "q?token=PRIVATE", "a\x00b", "a#frag", "a" * 241]
+        self.manifest_paths(paths)
+        rows = self.check()["attachments"][2:]
+        self.assertEqual([a["status"] for a in rows], ["unsafe"] * len(paths))
+
+    def test_unsafe_report_path(self):
+        files = self.unpack()
+        for obj in files.values():
+            file = obj["files"][0] if "files" in obj else obj
+            file["tests"][0]["results"][0]["attachments"][0]["path"] = "../PRIVATE"
+        self.repack(files)
+        self.assertEqual(self.check()["attachments"][0]["status"], "unsafe")
+
+    def test_summary_disagrees_with_detail(self):
+        files = self.unpack()
+        files["report.json"]["files"][0]["tests"][0]["results"][0]["attachments"] = []
+        self.repack(files)
+        self.assertEqual(self.check()["entry"], "unknown")
+
+    def test_undeclared_zip_member(self):
+        files = self.unpack()
+        files["../PRIVATE"] = "PRIVATE"
+        self.repack(files)
+        self.assertEqual(self.check()["entry"], "unknown")
+        self.assertFalse((self.root.parent / "PRIVATE").exists())
+
+    def test_inflated_metadata_limit(self):
+        files = self.unpack()
+        files["report.json"]["extra"] = "x" * (4 * 1024 * 1024)
+        self.repack(files)
+        self.assertEqual(self.check()["entry"], "unknown")
+
+    def test_raw_content_never_printed(self):
+        files = self.unpack()
+        detail = next(obj for obj in files.values() if "tests" in obj)
+        detail["tests"][0]["results"][0]["attachments"][1]["body"] = "<script>PRIVATE</script>"
+        self.repack(files)
+        self.asset.write_bytes(b"PRIVATE")
+        self.index.write_bytes(b"<script>throw 'PRIVATE'</script>" + self.index.read_bytes())
+        self.check(0)
+        self.run_cli(0)
+
+    def test_hardlink(self):
+        (self.root.parent / "other").hardlink_to(self.asset)
+        self.assertEqual(self.check()["attachments"][0]["status"], "unsafe")
+
+    def symlink(self, path, target):
+        try:
+            path.symlink_to(target, target_is_directory=target.is_dir())
+        except OSError as exc:
+            if getattr(exc, "winerror", None) == 1314:
+                self.skipTest("Windows symlink privilege unavailable")
+            raise
+
+    def test_symlink_directory(self):
+        outside = self.data.rename(self.root.parent / "outside")
+        self.symlink(self.data, outside)
+        self.assertEqual(self.check()["attachments"][0]["status"], "unsafe")
+
+    def test_symlink_entry(self):
+        outside = self.index.rename(self.root.parent / "outside")
+        self.symlink(self.index, outside)
+        self.assertEqual(self.check()["entry"], "unsafe")
+
+    def test_unknown_archive_structure(self):
+        self.repack({"report.json": {"version": 999}})
+        self.assertEqual(self.check()["entry"], "unknown")
+
+
+if __name__ == "__main__":
+    result = unittest.main(verbosity=2, exit=False).result
+    if not result.testsRun or not result.wasSuccessful() or result.skipped:
+        sys.exit(1)

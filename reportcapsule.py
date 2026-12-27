@@ -1,0 +1,233 @@
+"""Offline attachment checks for an existing Playwright HTML report."""
+
+import argparse
+import base64
+import io
+import json
+from pathlib import Path
+import re
+import stat
+import struct
+import zipfile
+import zlib
+
+VERSION = "0.1.0"
+MIB = 1024 * 1024
+MAX_ATTACHMENTS = 5000
+MARKER = b'<template id="playwrightReportBase64">data:application/zip;base64,'
+RESERVED = re.compile(r"(CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9])(\..*)?", re.I)
+
+
+def require(condition):
+    if not condition:
+        raise ValueError("Unsupported report structure")
+
+
+def unique_keys(pairs):
+    obj = dict(pairs)
+    require(len(obj) == len(pairs))
+    return obj
+
+
+def decode(raw):
+    return json.loads(raw.decode("utf-8"), object_pairs_hook=unique_keys)
+
+
+def linked(info):
+    return (stat.S_ISLNK(info.st_mode)
+            or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT)
+
+
+def file_status(root, path):
+    """Check each component before descending. Never open an attachment."""
+    if not isinstance(path, str) or not path or len(path) > 240:
+        return "unsafe"
+    parts = path.split("/")
+    for part in parts:
+        if (not re.fullmatch(r"[a-zA-Z0-9_-][a-zA-Z0-9_.-]*", part)
+                or part.endswith(".") or RESERVED.fullmatch(part)):
+            return "unsafe"
+    current = root
+    try:
+        for i, part in enumerate(parts):
+            current = current / part
+            info = current.lstat()
+            if linked(info):
+                return "unsafe"
+            if i < len(parts) - 1 and not stat.S_ISDIR(info.st_mode):
+                return "unsafe"
+        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+            return "unsafe"
+        return "present"
+    except FileNotFoundError:
+        return "missing"
+    except OSError:
+        return "unknown"
+
+
+def read_limited(path, limit):
+    with path.open("rb") as stream:
+        raw = stream.read(limit + 1)
+    require(len(raw) <= limit)
+    return raw
+
+
+def attachments(file):
+    """Index by test ID because Playwright sorts the summary separately."""
+    tests = file["tests"]
+    require(isinstance(tests, list))
+    index = {}
+    for test in tests:
+        key = test["testId"]
+        require(isinstance(key, str) and key and key not in index)
+        require(isinstance(test["results"], list))
+        index[key] = []
+        for result in test["results"]:
+            items = result["attachments"]
+            require(isinstance(items, list))
+            index[key].append(items)
+    return index
+
+
+def report_paths(archive):
+    summary = decode(archive.read("report.json"))
+    require(isinstance(summary["files"], list))
+    expected = {"report.json"}
+    paths = []
+    count = 0
+    require(isinstance(summary["projectNames"], list))
+    require(type(summary["stats"]["total"]) is int)
+    for f, file in enumerate(summary["files"], 1):
+        key = file["fileId"]
+        require(re.fullmatch("[0-9a-f]{20}", key))
+        member = key + ".json"
+        require(member not in expected)
+        expected.add(member)
+        detail = decode(archive.read(member))
+        require(detail["fileId"] == key)
+        short, full = attachments(file), attachments(detail)
+        require(short.keys() == full.keys())
+        count += len(short)
+        for t, (test, results) in enumerate(short.items(), 1):
+            pairs = zip(results, full[test], strict=True)
+            for r, (refs, items) in enumerate(pairs, 1):
+                for a, (ref, item) in enumerate(zip(refs, items, strict=True), 1):
+                    require(isinstance(item, dict) and isinstance(ref, dict))
+                    for field in ("name", "contentType"):
+                        require(isinstance(item[field], str) and item[field] == ref[field])
+                    require(item.get("path") == ref.get("path"))
+                    if "path" in item and "body" not in item:
+                        require(isinstance(item["path"], str))
+                        path = item["path"]
+                    elif "path" not in item and isinstance(item.get("body"), str):
+                        path = None
+                    else:
+                        raise ValueError("Unknown attachment")
+                    paths.append((path, [f, t, r, a]))
+                    require(len(paths) <= MAX_ATTACHMENTS)
+    require(count == summary["stats"]["total"])
+    require(len(expected) == len(archive.infolist()) and expected == set(archive.namelist()))
+    return paths
+
+
+def parse_html(raw):
+    # Only the data template is read. Nothing is rendered or extracted to disk.
+    require(raw.count(MARKER) == 1)
+    payload, end, _ = raw.partition(MARKER)[2].partition(b"</template>")
+    require(end)
+    data = base64.b64decode(payload, validate=True)
+    require(len(data) <= 4 * MIB)
+    # Bound central directory allocation before constructing ZipInfo objects.
+    require(data.count(b"PK\x01\x02") <= 512)
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        members = archive.infolist()
+        require(sum(m.file_size for m in members) <= 4 * MIB)
+        for m in members:
+            require(m.compress_type in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED))
+            require(not (m.flag_bits & 1) and m.filename == m.orig_filename)
+            require(not stat.S_ISLNK(m.external_attr >> 16))
+        return report_paths(archive)
+
+
+def parse_manifest(raw):
+    obj = decode(raw)
+    require(isinstance(obj, dict) and set(obj) == {"version", "attachments"})
+    require(type(obj["version"]) is int and obj["version"] == 1)
+    paths = obj["attachments"]
+    require(isinstance(paths, list) and len(paths) <= MAX_ATTACHMENTS)
+    require(all(isinstance(path, str) for path in paths))
+    return [(path, None) for path in paths]
+
+
+def inspect(root):
+    result = {"version": VERSION, "entry": "unknown", "manifest": "unknown",
+              "attachments": [], "review_required": True, "files_included": 0}
+    try:
+        info = root.lstat()
+        if linked(info) or not stat.S_ISDIR(info.st_mode):
+            result["entry"] = "unsafe"
+            return result
+    except FileNotFoundError:
+        result["entry"] = "missing"
+        return result
+    except OSError:
+        return result
+
+    for source, name, limit, parse in (
+        ("entry", "index.html", 8 * MIB, parse_html),
+        ("manifest", "reportcapsule.json", MIB, parse_manifest),
+    ):
+        status = file_status(root, name)
+        if source == "manifest" and status == "missing":
+            status = "absent"
+        if status == "present":
+            try:
+                paths = parse(read_limited(root / name, limit))
+            except (OSError, ValueError, TypeError, KeyError, RecursionError,
+                    zipfile.BadZipFile, RuntimeError, EOFError, struct.error, zlib.error):
+                status = "unknown"
+            else:
+                status = "checked"
+                for number, (path, position) in enumerate(paths, 1):
+                    state = "inline" if path is None else file_status(root, path)
+                    row = {"source": source, "number": number, "status": state}
+                    if position:
+                        row["position"] = position
+                    result["attachments"].append(row)
+        result[source] = status
+    return result
+
+
+def passed(result):
+    return (result["entry"] == "checked" and result["manifest"] in ("checked", "absent")
+            and all(a["status"] in ("present", "inline") for a in result["attachments"]))
+
+
+def render(result):
+    lines = [f"ReportCapsule {VERSION} | {'PASS' if passed(result) else 'CHECK REQUIRED'}",
+             f"index.html  {result['entry']}    reportcapsule.json  {result['manifest']}"]
+    for row in result["attachments"]:
+        label = f"{row['source']} #{row['number']}  {row['status']}"
+        if "position" in row:
+            f, t, r, a = row["position"]
+            label += f"  (file {f}, test {t}, result {r}, attachment {a})"
+        lines.append(label)
+    lines.append("All source files and attachment contents omitted.")
+    lines.append("Human review required before sharing. No secrets were redacted.")
+    return "\n".join(lines)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("folder", type=Path, help="Local Playwright HTML report folder")
+    parser.add_argument("--json", action="store_true", help="Print numbered findings as JSON")
+    parser.add_argument("--version", action="version", version=VERSION)
+    args = parser.parse_args()
+    result = inspect(args.folder)
+    result["passed"] = passed(result)
+    print(json.dumps(result, indent=2) if args.json else render(result))
+    return 0 if result["passed"] else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -21,7 +21,7 @@ py -3 -I reportcapsule.py tests/fixtures/complete
 The sample has one file and one inline note.
 
 ```text
-ReportCapsule 0.3.0 | PASS
+ReportCapsule 0.3.1 | PASS
 index.html  checked    reportcapsule.json  absent
 entry #1  present  (file 1, test 1, result 1, attachment 1)
 entry #2  inline  (file 1, test 1, result 1, attachment 2)
@@ -93,11 +93,11 @@ Optionally add `reportcapsule.json` beside `index.html`. Version 1 accepts exact
 
 A manifest supplements the report. It cannot turn a missing or unrecognized entry into a pass. Unlisted files and viewer assets outside the attachment list remain unchecked.
 
-## Supported input in 0.3.0
+## Supported input in 0.3.1
 
 Tested with the default HTML reporter in **Playwright Test 1.60.0**. Its [internal layout](https://github.com/microsoft/playwright/blob/v1.60.0/packages/playwright/src/reporters/html.ts) can change. Matching layouts may parse without establishing the producer version.
 
-- One `playwrightReportBase64` data template in `index.html`. The embedded ZIP contains `report.json` and one JSON detail file per 20-character lowercase hexadecimal file ID. The tool compares the two attachment lists by test ID and result order. It reads no standalone JSON reporter output, blob report or trace.
+- One `playwrightReportBase64` data template in `index.html`. The embedded ZIP contains `report.json` and one JSON detail file per 20-character lowercase hexadecimal file ID. The tool compares the two attachment lists by test ID and result order. The summary must omit inline bodies and must not contain a null path. It reads no standalone JSON reporter output, blob report or trace.
 - Up to 8 MiB of HTML, 4 MiB each of decoded ZIP and declared uncompressed JSON combined across members, 512 central directory signatures, and 1 MiB of optional UTF-8 manifest. ZIP members must be stored or deflated and unencrypted. Each source allows up to 5,000 references.
 - Paths use forward slashes and at most 240 ASCII characters. Each component starts with a letter, digit, underscore or hyphen and may also contain internal dots. Trailing dots, Windows device names, URL syntax, dot segments, links and multiply linked files are rejected. File lookup uses local case sensitivity.
 - The check never runs report scripts, opens attachment bodies from disk, follows remote URLs or builds a ZIP. It does not check arbitrary HTML links, trace viewer dependencies or whether an image will display.

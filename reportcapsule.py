@@ -13,7 +13,7 @@ import struct
 import zipfile
 import zlib
 
-VERSION = "0.3.0"
+VERSION = "0.3.1"
 MIB = 1024 * 1024
 MAX_ATTACHMENTS = 5000
 MARKER = b'<template id="playwrightReportBase64">data:application/zip;base64,'
@@ -117,7 +117,8 @@ def report_paths(archive):
                     require(isinstance(item, dict) and isinstance(ref, dict))
                     for field in ("name", "contentType"):
                         require(isinstance(item[field], str) and item[field] == ref[field])
-                    require(item.get("path") == ref.get("path"))
+                    require(("path" in item) == ("path" in ref))
+                    require(item.get("path") == ref.get("path") and "body" not in ref)
                     if "path" in item and "body" not in item:
                         require(isinstance(item["path"], str))
                         path = item["path"]

@@ -1,6 +1,6 @@
 # ReportCapsule roadmap
 
-Start from `dev` and run `python3 -I tests/test_cli.py`. Try the sample with `python3 -I reportcapsule.py tests/fixtures/complete --html > diagnostic.html`. The README lists the supported input and limits. The order below reflects dependencies. Version numbers beyond 0.3.0 are proposals.
+Start from `dev` and run `python3 -I tests/test_cli.py`. Try the sample with `python3 -I reportcapsule.py tests/fixtures/complete --html > diagnostic.html`. The README lists the supported input and limits. The order below reflects dependencies. Version numbers beyond 0.3.1 are proposals.
 
 ## Done
 
@@ -9,13 +9,15 @@ Start from `dev` and run `python3 -I tests/test_cli.py`. Try the sample with `py
 
 - [x] **0.3.0** Added optional CLI packaging. A wheel installed offline in a clean environment outside the checkout, with no runtime dependencies. The installed command matched the source script in text, JSON and HTML for complete, missing and unknown inputs.
 
+- [x] **0.3.1** Reject unsupported inline summary attachment shapes. Checked an actual synthetic Playwright Test 1.60.0 multi-file report with one retry. A reduced fixture checks five references in summary order and exact positions after removing a synthetic ZIP placeholder.
+
 ## In development
 
 - [ ] **Review the 0.2.0 checkpoint.** Compare the HTML, JSON and text diagnostics on the same complete, missing and unknown samples. Confirm they agree on findings and exit status and review what the HTML omits. Capture any gaps before starting the next implementation.
 
 ## Planned
 
-1. [ ] **Verify more Playwright layouts.** Generate a multi-file 1.60.0 report with retries, changed test ordering and a synthetic trace reference. Test the full generated report and commit a reduced fixture. Deleting the trace file must yield a missing finding with the right position, and an unsupported layout must exit 1 as unknown. Publish a small tested version and format matrix. Add another Playwright version only after repeating the fixture check against it.
+1. [ ] **Verify more Playwright layouts.** The multi-file 1.60.0 retry fixture is covered in 0.3.1. Publish a small tested version and format matrix; do not claim trace viewer validation from a synthetic ZIP reference. Add another Playwright version only after repeating the fixture check against it.
 2. [ ] **Improve diagnosis of missing and unsafe references.** Check whether the existing numbers are enough to locate a missing attachment in the multi-file fixture. Add fixed explanations where needed, such as “external URL” or “symlink,” without printing the input. Tests must distinguish missing from unsafe and keep filenames, URLs and tokens out of each output format.
 3. [ ] **Validate macOS and the offline HTML.** Run the opt-in macOS GitHub Actions job and verify the actual regression and export steps and test count before listing macOS as verified. Add a repeatable browser smoke check against synthetic HTML for no network requests, readable content at narrow widths and 200% zoom, sensible heading order, and clear status text without color. Keep browser tooling outside the runtime.
 4. [ ] **Evaluate a machine-readable export manifest.** First check whether the existing `--json` output meets the need. If a separate manifest is useful, define a versioned allowlist of numbered findings, counts and omission statuses. Verify the output against the checked references and assert it contains no source paths or payloads. A checksum may cover the emitted diagnostic bytes and detect a changed export. Verifying attachment bytes would require reading them and falls outside this proposal.

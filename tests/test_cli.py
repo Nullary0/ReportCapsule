@@ -164,6 +164,49 @@ class Preflight(unittest.TestCase):
         self.repack(files)
         self.assertEqual(self.check()["entry"], "unknown")
 
+    def test_unknown_summary_attachment_shape(self):
+        original = self.index.read_bytes()
+        for field in ({"path": None}, {"body": "PRIVATE"}):
+            self.index.write_bytes(original)
+            files = self.unpack()
+            summary = files["report.json"]["files"][0]["tests"][0]["results"][0]["attachments"][1]
+            summary.update(field)
+            self.repack(files)
+            result = self.check()
+            self.assertEqual(result["entry"], "unknown")
+            self.assertEqual(result["attachments"], [])
+
+    def test_real_multi_file_retry_layout(self):
+        source = HERE / "fixtures" / "multi-retry" / "index.html"
+        shutil.copyfile(source, self.index)
+        names = [
+            "292c550676b83587307f6f644093298f98c5e682.zip",
+            "017e347e6cf7421e12e850da7aebb24d8a2fdfcf.md",
+            "b411bccbe525b0684474df1608b501a55608d492.bin",
+        ]
+        for name in names:
+            (self.data / name).write_bytes(b"synthetic placeholder")
+        positions = [[1, 1, 1, 1], [1, 1, 1, 2], [1, 1, 2, 1], [1, 2, 1, 1], [2, 1, 1, 1]]
+        states = ["present", "present", "inline", "inline", "present"]
+        rows = self.check(0)["attachments"]
+        self.assertEqual([row["position"] for row in rows], positions)
+        self.assertEqual([row["status"] for row in rows], states)
+        (self.data / names[0]).unlink()
+        states[0] = "missing"
+        rows = self.check()["attachments"]
+        self.assertEqual([row["status"] for row in rows], states)
+        self.assertEqual([row["position"] for row in rows], positions)
+        text = self.run_cli(1)
+        html = self.run_cli(1, "--html")
+        self.assertIn("entry #1  missing", text)
+        self.assertIn("missing 1", html)
+        self.assertIn("present 2", html)
+        self.assertIn("inline 2", html)
+        self.assertIn("entry #1  missing", html)
+        for name in names:
+            for output in (text, html, json.dumps(rows)):
+                self.assertNotIn(name, output)
+
     def test_undeclared_zip_member(self):
         files = self.unpack()
         files["../PRIVATE"] = "PRIVATE"

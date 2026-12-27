@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.1 (dev prototype)
+
+- Reject inconsistent inline attachment records in the summary instead of reporting PASS.
+- Verify a multi-file report with a retry, reordered summary tests and missing ZIP reference.
+
 ## 0.3.0 (dev prototype)
 
 - Add an optional `reportcapsule` console command with no runtime dependencies.

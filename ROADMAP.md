@@ -1,6 +1,6 @@
 # ReportCapsule roadmap
 
-Start from `dev` and run `python3 -I tests/test_cli.py`. Try the sample with `python3 -I reportcapsule.py tests/fixtures/complete --html > diagnostic.html`. The README lists the supported input and limits. The order below reflects dependencies. Version numbers beyond 0.3.2 are proposals.
+Start from `dev` and run `python3 -I tests/test_cli.py`. Try the sample with `python3 -I reportcapsule.py tests/fixtures/complete --html > diagnostic.html`. The README lists the supported input and limits. The order below reflects dependencies. Version numbers beyond 0.4.0 are proposals.
 
 ## Done
 
@@ -15,6 +15,8 @@ Start from `dev` and run `python3 -I tests/test_cli.py`. Try the sample with `py
 
 - [x] **0.3.2** Fixed the false pass from comment-only report metadata. Regression tests cover inactive decoys and ambiguous active copies. The original synthetic reports from Playwright Test 1.59.1 and 1.60.0 still pass attachment inspection.
 
+- [x] **0.4.0** Added fixed reasons for unsafe attachments. Missing, invalid relative paths, URLs, reserved names and links are covered across text, JSON and HTML. The findings keep their numbered positions and omit source paths.
+
 ## In development
 
 - [ ] **Review the 0.2.0 checkpoint.** Compare the HTML, JSON and text diagnostics on the same complete, missing and unknown samples. Confirm they agree on findings and exit status and review what the HTML omits. Capture any gaps before starting the next implementation.
@@ -22,7 +24,6 @@ Start from `dev` and run `python3 -I tests/test_cli.py`. Try the sample with `py
 ## Planned
 
 1. [ ] **Verify more Playwright layouts.** The multi-file 1.60.0 retry fixture is covered in 0.3.1. Maintain the tested version matrix in the README and extend it only with generated fixtures; do not claim trace viewer validation from a synthetic ZIP reference. Add another Playwright version only after repeating the fixture check against it.
-2. [ ] **Improve diagnosis of missing and unsafe references.** Check whether the existing numbers are enough to locate a missing attachment in the multi-file fixture. Add fixed explanations where needed, such as “external URL” or “symlink,” without printing the input. Tests must distinguish missing from unsafe and keep filenames, URLs and tokens out of each output format.
 3. [ ] **Validate macOS and the offline HTML.** Run the opt-in macOS GitHub Actions job and verify the actual regression and export steps and test count before listing macOS as verified. Add a repeatable browser smoke check against synthetic HTML for no network requests, readable content at narrow widths and 200% zoom, sensible heading order, and clear status text without color. Keep browser tooling outside the runtime.
 4. [ ] **Evaluate a machine-readable export manifest.** First check whether the existing `--json` output meets the need. If a separate manifest is useful, define a versioned allowlist of numbered findings, counts and omission statuses. Verify the output against the checked references and assert it contains no source paths or payloads. A checksum may cover the emitted diagnostic bytes and detect a changed export. Verifying attachment bytes would require reading them and falls outside this proposal.
 5. [ ] **Document an opt-in CI example.** The [copyable synthetic workflow](examples/README.md) is documented. A hosted synthetic trial is still pending. Run preflight after the test step, preserve failures and retain only generated diagnostics when the owner opts in. Check the artifact listing and confirm that a missing reference does not become a passing job. Require owner review before sharing an artifact.

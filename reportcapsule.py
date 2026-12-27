@@ -14,7 +14,7 @@ import struct
 import zipfile
 import zlib
 
-VERSION = "0.3.2"
+VERSION = "0.4.0"
 MIB = 1024 * 1024
 MAX_ATTACHMENTS = 5000
 TEMPLATE_ID = "playwrightReportBase64"
@@ -43,31 +43,47 @@ def linked(info):
             or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT)
 
 
+UNSAFE_REASONS = {
+    "invalid_relative_path": "unsupported relative path",
+    "url_reference": "URL reference",
+    "reserved_name": "reserved Windows filename",
+    "filesystem_link": "symbolic link or reparse point",
+    "not_directory": "parent component is not a directory",
+    "not_regular_file": "target is not a regular file",
+    "multiple_links": "file has multiple hard links",
+}
+
+
 def file_status(root, path):
     """Check each component before descending. Never open an attachment."""
     if not isinstance(path, str) or not path or len(path) > 240:
-        return "unsafe"
+        return "unsafe", "invalid_relative_path"
+    if re.match(r"[A-Za-z][A-Za-z0-9+.-]*://", path):
+        return "unsafe", "url_reference"
     parts = path.split("/")
     for part in parts:
-        if (not re.fullmatch(r"[a-zA-Z0-9_-][a-zA-Z0-9_.-]*", part)
-                or part.endswith(".") or RESERVED.fullmatch(part)):
-            return "unsafe"
+        if RESERVED.fullmatch(part):
+            return "unsafe", "reserved_name"
+        if not re.fullmatch(r"[a-zA-Z0-9_-][a-zA-Z0-9_.-]*", part) or part.endswith("."):
+            return "unsafe", "invalid_relative_path"
     current = root
     try:
         for i, part in enumerate(parts):
             current = current / part
             info = current.lstat()
             if linked(info):
-                return "unsafe"
+                return "unsafe", "filesystem_link"
             if i < len(parts) - 1 and not stat.S_ISDIR(info.st_mode):
-                return "unsafe"
-        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
-            return "unsafe"
-        return "present"
+                return "unsafe", "not_directory"
+        if not stat.S_ISREG(info.st_mode):
+            return "unsafe", "not_regular_file"
+        if info.st_nlink != 1:
+            return "unsafe", "multiple_links"
+        return "present", None
     except FileNotFoundError:
-        return "missing"
+        return "missing", None
     except OSError:
-        return "unknown"
+        return "unknown", None
 
 
 def read_limited(path, limit):
@@ -240,7 +256,7 @@ def inspect(root):
         ("entry", "index.html", 8 * MIB, parse_html),
         ("manifest", "reportcapsule.json", MIB, parse_manifest),
     ):
-        status = file_status(root, name)
+        status, _ = file_status(root, name)
         if source == "manifest" and status == "missing":
             status = "absent"
         if status == "present":
@@ -252,8 +268,10 @@ def inspect(root):
             else:
                 status = "checked"
                 for number, (path, position) in enumerate(paths, 1):
-                    state = "inline" if path is None else file_status(root, path)
+                    state, reason = ("inline", None) if path is None else file_status(root, path)
                     row = {"source": source, "number": number, "status": state}
+                    if reason:
+                        row["reason"] = reason
                     if position:
                         row["position"] = position
                     result["attachments"].append(row)
@@ -271,6 +289,8 @@ def attachment_label(row):
     if "position" in row:
         f, t, r, a = row["position"]
         label += f"  (file {f}, test {t}, result {r}, attachment {a})"
+    if "reason" in row:
+        label += f" [{UNSAFE_REASONS[row['reason']]}]"
     return label
 
 

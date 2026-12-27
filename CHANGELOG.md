@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.0 (dev prototype)
+
+- Explain unsafe attachment findings with fixed wording in text and HTML and an optional JSON reason code. Statuses and exit codes retain their previous meaning.
+
 ## 0.3.2 (dev prototype)
 
 - Require a standalone Playwright metadata template. A report with metadata only in an HTML comment or other inactive context now returns `unknown`. Reject ambiguous active copies. [Issue #1](https://github.com/Nullary0/ReportCapsule/issues/1)

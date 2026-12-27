@@ -262,6 +262,28 @@ class Preflight(unittest.TestCase):
         self.repack(files)
         self.assertEqual(self.check()["entry"], "unknown")
 
+    def test_attachment_reasons_agree_across_formats(self):
+        self.manifest_paths(["PRIVATE.bin", "../PRIVATE",
+                             "https://example.invalid/PRIVATE?token=secret", "cOn.txt"])
+        cases = [
+            ("missing", None, ""),
+            ("unsafe", "invalid_relative_path", " [unsupported relative path]"),
+            ("unsafe", "url_reference", " [URL reference]"),
+            ("unsafe", "reserved_name", " [reserved Windows filename]"),
+        ]
+        structured = self.check()["attachments"][2:]
+        plain = self.run_cli(1)
+        html = self.run_cli(1, "--html")
+        for number, ((status, reason, detail), row) in enumerate(zip(cases, structured, strict=True), 1):
+            self.assertEqual(row["status"], status)
+            self.assertEqual(row.get("reason"), reason)
+            label = f"manifest #{number}  {status}{detail}"
+            self.assertIn(label, plain)
+            self.assertIn(f"<li>{label}</li>", html)
+        for output in (plain, html, json.dumps(structured)):
+            for marker in ("example.invalid", "token=secret", "cOn.txt", "PRIVATE"):
+                self.assertNotIn(marker, output)
+
     def test_mixed_case_windows_device_names(self):
         self.manifest_paths(["data/cOn.txt", "nUl.log"])
         rows = self.check()["attachments"][2:]
@@ -304,7 +326,10 @@ class Preflight(unittest.TestCase):
     def test_symlink_directory(self):
         outside = self.data.rename(self.root.parent / "outside")
         self.symlink(self.data, outside)
-        self.assertEqual(self.check()["attachments"][0]["status"], "unsafe")
+        row = self.check()["attachments"][0]
+        self.assertEqual((row["status"], row["reason"]), ("unsafe", "filesystem_link"))
+        self.assertIn("[symbolic link or reparse point]", self.run_cli(1))
+        self.assertIn("[symbolic link or reparse point]", self.run_cli(1, "--html"))
 
     def test_symlink_entry(self):
         outside = self.index.rename(self.root.parent / "outside")

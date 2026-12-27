@@ -4,6 +4,13 @@ on:
   push:
     branches: [dev, beta, main]
   pull_request:
+  workflow_dispatch:
+    inputs:
+      os:
+        description: Runner for this check
+        type: choice
+        default: macos-latest
+        options: [macos-latest, ubuntu-latest, windows-latest]
 
 permissions:
   contents: read
@@ -15,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: ${{ github.event_name == 'workflow_dispatch' && fromJSON(format('["{0}"]', inputs.os)) || fromJSON('["ubuntu-latest","windows-latest"]') }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -27,3 +34,5 @@ jobs:
         run: python -I tests/test_cli.py
       - name: Try the documented example
         run: python -I reportcapsule.py tests/fixtures/complete --json
+      - name: Export the HTML diagnostic
+        run: python -I reportcapsule.py tests/fixtures/complete --html > diagnostic.html

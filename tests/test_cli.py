@@ -3,7 +3,9 @@
 import base64
 import io
 import json
+from html.parser import HTMLParser
 from pathlib import Path
+import runpy
 import shutil
 import subprocess
 import sys
@@ -66,6 +68,47 @@ class Preflight(unittest.TestCase):
         self.assertEqual([a["status"] for a in result["attachments"]], ["present", "inline"])
         self.assertEqual(result["attachments"][1]["position"], [1, 1, 1, 2])
         self.assertIn("Human review required", self.run_cli(0))
+
+    def test_html_complete_is_static(self):
+        html = self.run_cli(0, "--html")
+        self.assertTrue(html.startswith("<!doctype html>"))
+        self.assertIn("<strong>PASS</strong>", html)
+        self.assertIn("present 1", html)
+        self.assertIn("inline 1", html)
+        self.assertIn("Human review required", html)
+        self.assertIn("file 1, test 1, result 1, attachment 2", html)
+        self.assertIn("default-src 'none'", html)
+
+        class StaticMarkup(HTMLParser):
+            def handle_starttag(parser, tag, attrs):
+                self.assertNotIn(tag, {"script", "iframe", "object", "img", "link", "a"})
+                for attr, _ in attrs:
+                    self.assertFalse(attr.startswith("on") or attr in {"src", "href"})
+
+        StaticMarkup().feed(html)
+
+    def test_html_escapes_summary(self):
+        render_html = runpy.run_path(str(SCRIPT))["render_html"]
+        value = '<img src="example" onerror="alert(1)">&'
+        result = {"entry": value, "manifest": "absent", "attachments": []}
+        html = render_html(result)
+        self.assertNotIn(value, html)
+        self.assertIn("&lt;img src=&quot;example&quot;", html)
+        self.assertIn("&gt;&amp;", html)
+
+    def test_html_preserves_failed_status(self):
+        self.asset.unlink()
+        html = self.run_cli(1, "--html")
+        self.assertIn("<strong>CHECK REQUIRED</strong>", html)
+        self.assertIn("missing 1", html)
+        self.assertIn("entry #1  missing", html)
+        self.index.unlink()
+        html = self.run_cli(1, "--html")
+        self.assertIn("<code>index.html</code> &middot; missing", html)
+        self.index.write_text("PRIVATE")
+        html = self.run_cli(1, "--html")
+        self.assertIn("<code>index.html</code> &middot; unknown", html)
+        self.assertNotIn("<strong>PASS</strong>", html)
 
     def test_missing_entry_even_with_manifest(self):
         self.index.unlink()
@@ -138,11 +181,17 @@ class Preflight(unittest.TestCase):
         files = self.unpack()
         detail = next(obj for obj in files.values() if "tests" in obj)
         detail["tests"][0]["results"][0]["attachments"][1]["body"] = "<script>PRIVATE</script>"
+        for obj in files.values():
+            file = obj["files"][0] if "files" in obj else obj
+            file["tests"][0]["title"] = "PRIVATE_TEST_TITLE"
         self.repack(files)
         self.asset.write_bytes(b"PRIVATE")
         self.index.write_bytes(b"<script>throw 'PRIVATE'</script>" + self.index.read_bytes())
         self.check(0)
         self.run_cli(0)
+        self.assertNotIn("<script", self.run_cli(0, "--html"))
+        self.manifest_paths(["PRIVATE\u003cimg\u003e"])
+        self.assertIn("manifest #1  unsafe", self.run_cli(1, "--html"))
 
     def test_hardlink(self):
         (self.root.parent / "other").hardlink_to(self.asset)

@@ -2,6 +2,8 @@
 
 import argparse
 import base64
+from collections import Counter
+from html import escape
 import io
 import json
 from pathlib import Path
@@ -11,7 +13,7 @@ import struct
 import zipfile
 import zlib
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 MIB = 1024 * 1024
 MAX_ATTACHMENTS = 5000
 MARKER = b'<template id="playwrightReportBase64">data:application/zip;base64,'
@@ -203,29 +205,94 @@ def passed(result):
             and all(a["status"] in ("present", "inline") for a in result["attachments"]))
 
 
+def attachment_label(row):
+    label = f"{row['source']} #{row['number']}  {row['status']}"
+    if "position" in row:
+        f, t, r, a = row["position"]
+        label += f"  (file {f}, test {t}, result {r}, attachment {a})"
+    return label
+
+
 def render(result):
     lines = [f"ReportCapsule {VERSION} | {'PASS' if passed(result) else 'CHECK REQUIRED'}",
              f"index.html  {result['entry']}    reportcapsule.json  {result['manifest']}"]
-    for row in result["attachments"]:
-        label = f"{row['source']} #{row['number']}  {row['status']}"
-        if "position" in row:
-            f, t, r, a = row["position"]
-            label += f"  (file {f}, test {t}, result {r}, attachment {a})"
-        lines.append(label)
+    lines.extend(attachment_label(row) for row in result["attachments"])
     lines.append("All source files and attachment contents omitted.")
     lines.append("Human review required before sharing. No secrets were redacted.")
     return "\n".join(lines)
 
 
+def render_html(result):
+    status = "PASS" if passed(result) else "CHECK REQUIRED"
+    counts = Counter(row["status"] for row in result["attachments"])
+    totals = " &middot; ".join(
+        f"{state} {counts[state]}"
+        for state in ("present", "inline", "missing", "unsafe", "unknown")
+    )
+    findings = "\n".join(
+        f"<li>{escape(attachment_label(row))}</li>" for row in result["attachments"]
+    )
+    details = f"<ol>{findings}</ol>" if findings else "<p>No attachment findings.</p>"
+    return f"""<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>ReportCapsule diagnostic</title>
+<style>
+  :root {{ color-scheme: light dark; font-family: system-ui, sans-serif; }}
+  body {{ margin: 0; line-height: 1.55; }}
+  main {{ max-width: 48rem; margin: auto; padding: clamp(1rem, 4vw, 2.5rem); }}
+  h1, h2 {{ line-height: 1.2; }}
+  li {{ margin-block: .35em; overflow-wrap: anywhere; }}
+  section {{ border-top: 1px solid currentColor; margin-top: 1.5rem; }}
+</style>
+</head>
+<body>
+<main>
+<h1>ReportCapsule diagnostic</h1>
+<p>Version {escape(VERSION)} &middot; <strong>{status}</strong></p>
+<p><strong>Human review required before sharing.</strong> No secrets were redacted.</p>
+<section>
+<h2>Report files</h2>
+<ul>
+<li><code>index.html</code> &middot; {escape(result["entry"])}</li>
+<li><code>reportcapsule.json</code> &middot; {escape(result["manifest"])}</li>
+</ul>
+</section>
+<section>
+<h2>Attachment findings</h2>
+<p>{totals}</p>
+{details}
+</section>
+<section>
+<h2>Scope</h2>
+<p>This diagnostic includes numbered findings and counts. It omits all source
+files, test names, paths, and attachment contents, including screenshots and traces.</p>
+<p>PASS covers supported attachment references only. Test outcomes, file integrity,
+viewer behavior, and secrets are outside the check.</p>
+</section>
+</main>
+</body>
+</html>"""
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path, help="Local Playwright HTML report folder")
-    parser.add_argument("--json", action="store_true", help="Print numbered findings as JSON")
+    formats = parser.add_mutually_exclusive_group()
+    formats.add_argument("--html", action="store_true", help="Print a static HTML diagnostic")
+    formats.add_argument("--json", action="store_true", help="Print numbered findings as JSON")
     parser.add_argument("--version", action="version", version=VERSION)
     args = parser.parse_args()
     result = inspect(args.folder)
     result["passed"] = passed(result)
-    print(json.dumps(result, indent=2) if args.json else render(result))
+    if args.html:
+        print(render_html(result))
+    else:
+        print(json.dumps(result, indent=2) if args.json else render(result))
     return 0 if result["passed"] else 1
 
 

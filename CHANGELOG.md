@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0 (dev prototype)
+
+- Export a standalone HTML diagnostic to stdout with numbered findings, counts and the review notice.
+- Keep the text and JSON formats and their existing exit codes.
+- Run Linux and Windows CI on pushes and pull requests. macOS is available on demand.
+
 ## 0.1.0 (dev prototype)
 
 - Check an existing Playwright HTML report and an optional attachment manifest offline.

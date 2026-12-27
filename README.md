@@ -21,7 +21,7 @@ py -3 -I reportcapsule.py tests/fixtures/complete
 The sample has one file and one inline note.
 
 ```text
-ReportCapsule 0.1.0 | PASS
+ReportCapsule 0.2.0 | PASS
 index.html  checked    reportcapsule.json  absent
 entry #1  present  (file 1, test 1, result 1, attachment 1)
 entry #2  inline  (file 1, test 1, result 1, attachment 2)
@@ -35,13 +35,27 @@ Replace `tests/fixtures/complete` with the folder containing your `index.html`. 
 
 ## Save a diagnostic
 
+Open the generated HTML in any browser. It works offline and contains a status,
+attachment counts, and numbered findings. Keep the report and diagnostic in
+separate files.
+
+```sh
+python3 -I reportcapsule.py "/path/to/playwright-report" --html > diagnostic.html
+```
+
+On Windows use `py -3` in place of `python3`. Choose a new destination outside
+the report folder. Shell redirection can overwrite an existing file. A failing
+check still writes a diagnostic and exits with status 1.
+
+For plain text or JSON, use these commands.
+
 ```sh
 python3 -I reportcapsule.py "/path/to/playwright-report" > summary.txt
 python3 -I reportcapsule.py "/path/to/playwright-report" --json > summary.json
 python3 -I reportcapsule.py --version
 ```
 
-Choose new filenames outside the report. Your shell overwrites existing output files. Anyone can read the plain text summary offline without installing ReportCapsule. The summary omits names, paths, report markup, attachments and error messages. Counts and positions may still be sensitive.
+Each diagnostic omits names, paths, report markup, attachments and error messages. Counts and positions may still be sensitive.
 
 Exit 0 means the checks passed. Exit 1 means something needs attention. Exit 2 indicates incorrect command syntax.
 
@@ -69,7 +83,7 @@ Optionally add `reportcapsule.json` beside `index.html`. Version 1 accepts exact
 
 A manifest supplements the report. It cannot turn a missing or unrecognized entry into a pass. Unlisted files and viewer assets outside the attachment list remain unchecked.
 
-## Supported input in 0.1.0
+## Supported input in 0.2.0
 
 Tested with the default HTML reporter in **Playwright Test 1.60.0**. Its [internal layout](https://github.com/microsoft/playwright/blob/v1.60.0/packages/playwright/src/reporters/html.ts) can change. Matching layouts may parse without establishing the producer version.
 

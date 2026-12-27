@@ -1,8 +1,10 @@
 # Share a numbered diagnostic from GitHub Actions
 
-The example uses ReportCapsule's committed synthetic fixture. To try it in a
-disposable copy of the repository, copy `reportcapsule-diagnostic.yml` into
-`.github/workflows/` on the default branch. Run it from the Actions tab.
+The example uses ReportCapsule's committed synthetic fixture. Start with a
+disposable repository containing the files from the ReportCapsule `dev` branch,
+including the script and tests. Make that branch the disposable repository's
+default branch, then copy `examples/reportcapsule-diagnostic.yml` into
+`.github/workflows/`. Run it from the Actions tab.
 Leave **Upload the numbered HTML diagnostic** unchecked for the first run.
 [Manual workflows](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)
 

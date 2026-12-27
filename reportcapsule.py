@@ -13,7 +13,7 @@ import struct
 import zipfile
 import zlib
 
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 MIB = 1024 * 1024
 MAX_ATTACHMENTS = 5000
 MARKER = b'<template id="playwrightReportBase64">data:application/zip;base64,'

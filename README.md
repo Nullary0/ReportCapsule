@@ -21,7 +21,7 @@ py -3 -I reportcapsule.py tests/fixtures/complete
 The sample has one file and one inline note.
 
 ```text
-ReportCapsule 0.2.0 | PASS
+ReportCapsule 0.3.0 | PASS
 index.html  checked    reportcapsule.json  absent
 entry #1  present  (file 1, test 1, result 1, attachment 1)
 entry #2  inline  (file 1, test 1, result 1, attachment 2)
@@ -32,6 +32,16 @@ Human review required before sharing. No secrets were redacted.
 Replace `tests/fixtures/complete` with the folder containing your `index.html`. Run from the trusted tool directory and keep the report folder unchanged during the check.
 
 **Review before sharing.** PASS means the supported attachment references resolved locally or had an inline body. It says nothing about test outcomes, file integrity, viewer behavior or secrets. Playwright [warns that reports and traces can contain credentials and source code](https://playwright.dev/docs/ci-intro#artifacts). Nothing is uploaded or redacted.
+
+## Optional console command
+
+In a Python virtual environment, run `python -m pip install .` from the extracted source.
+Pip uses setuptools to build the package. The installed command has no runtime
+dependencies. After installation, run it from any directory.
+
+```sh
+reportcapsule "/path/to/playwright-report" --html > diagnostic.html
+```
 
 ## Save a diagnostic
 
@@ -83,7 +93,7 @@ Optionally add `reportcapsule.json` beside `index.html`. Version 1 accepts exact
 
 A manifest supplements the report. It cannot turn a missing or unrecognized entry into a pass. Unlisted files and viewer assets outside the attachment list remain unchecked.
 
-## Supported input in 0.2.0
+## Supported input in 0.3.0
 
 Tested with the default HTML reporter in **Playwright Test 1.60.0**. Its [internal layout](https://github.com/microsoft/playwright/blob/v1.60.0/packages/playwright/src/reporters/html.ts) can change. Matching layouts may parse without establishing the producer version.
 

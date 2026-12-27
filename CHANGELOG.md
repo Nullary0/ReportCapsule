@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.0 (dev prototype)
+
+- Add an optional `reportcapsule` console command with no runtime dependencies.
+- Cover unexpected ZIP directory members and mixed-case Windows device names.
+
 ## 0.2.0 (dev prototype)
 
 - Export a standalone HTML diagnostic to stdout with numbered findings, counts and the review notice.

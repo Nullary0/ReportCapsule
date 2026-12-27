@@ -171,6 +171,17 @@ class Preflight(unittest.TestCase):
         self.assertEqual(self.check()["entry"], "unknown")
         self.assertFalse((self.root.parent / "PRIVATE").exists())
 
+    def test_unexpected_zip_directory_member(self):
+        files = self.unpack()
+        files["unexpected/"] = None
+        self.repack(files)
+        self.assertEqual(self.check()["entry"], "unknown")
+
+    def test_mixed_case_windows_device_names(self):
+        self.manifest_paths(["data/cOn.txt", "nUl.log"])
+        rows = self.check()["attachments"][2:]
+        self.assertEqual([row["status"] for row in rows], ["unsafe", "unsafe"])
+
     def test_inflated_metadata_limit(self):
         files = self.unpack()
         files["report.json"]["extra"] = "x" * (4 * 1024 * 1024)

@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "reportcapsule"
+dynamic = ["version"]
+description = "Offline attachment checks for existing Playwright HTML reports"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+
+[project.scripts]
+reportcapsule = "reportcapsule:main"
+
+[tool.setuptools]
+py-modules = ["reportcapsule"]
+
+[tool.setuptools.dynamic]
+version = {attr = "reportcapsule.VERSION"}

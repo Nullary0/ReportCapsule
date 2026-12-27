@@ -4,7 +4,7 @@ Check an existing Playwright HTML report for missing attachments before you move
 
 ## Try it in a minute
 
-Use Python 3.11 or newer. Download the [dev branch ZIP](https://github.com/Nullary0/ReportCapsule/archive/refs/heads/dev.zip), extract it and open a terminal in the folder containing `reportcapsule.py`. No packages or browsers to install.
+Use Python 3.11 or newer. Download the [v0.4.0 ZIP](https://github.com/Nullary0/ReportCapsule/archive/refs/tags/v0.4.0.zip), extract it and open a terminal in the folder containing `reportcapsule.py`. No packages or browsers to install.
 
 On Linux or macOS, try the sample first.
 

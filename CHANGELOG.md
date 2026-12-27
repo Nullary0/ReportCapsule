@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.4.0 (dev prototype)
+## 0.4.0
 
 - Explain unsafe attachment findings with fixed wording in text and HTML and an optional JSON reason code. Statuses and exit codes retain their previous meaning.
 

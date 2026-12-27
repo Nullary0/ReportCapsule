@@ -1,0 +1,49 @@
+name: ReportCapsule diagnostic example
+on:
+  workflow_dispatch:
+    inputs:
+      share_diagnostic:
+        description: Upload the numbered HTML diagnostic to this run
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  diagnostic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.11"
+      - name: Run tests
+        id: tests
+        run: python -I tests/test_cli.py
+      - name: Inspect the existing report
+        id: scan
+        if: ${{ !cancelled() && (steps.tests.outcome == 'success' || steps.tests.outcome == 'failure') }}
+        shell: bash
+        env:
+          REPORT_DIR: tests/fixtures/complete
+        run: |
+          diagnostic="$(mktemp "$RUNNER_TEMP/reportcapsule.XXXXXX")"
+          status=0
+          python -I reportcapsule.py "$REPORT_DIR" --html > "$diagnostic" || status=$?
+          if [[ "$status" -le 1 && -s "$diagnostic" ]]; then
+            mv -- "$diagnostic" "$RUNNER_TEMP/reportcapsule.html"
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+          exit "$status"
+      - name: Upload the diagnostic
+        if: ${{ !cancelled() && inputs.share_diagnostic && steps.scan.outputs.ready == 'true' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: reportcapsule-diagnostic
+          path: ${{ runner.temp }}/reportcapsule.html
+          if-no-files-found: error
+          retention-days: 1

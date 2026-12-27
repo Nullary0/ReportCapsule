@@ -4,6 +4,7 @@ import argparse
 import base64
 from collections import Counter
 from html import escape
+from html.parser import HTMLParser
 import io
 import json
 from pathlib import Path
@@ -13,10 +14,12 @@ import struct
 import zipfile
 import zlib
 
-VERSION = "0.3.1"
+VERSION = "0.3.2"
 MIB = 1024 * 1024
 MAX_ATTACHMENTS = 5000
-MARKER = b'<template id="playwrightReportBase64">data:application/zip;base64,'
+TEMPLATE_ID = "playwrightReportBase64"
+TEMPLATE_OPEN = f'<template id="{TEMPLATE_ID}">'
+ZIP_PREFIX = "data:application/zip;base64,"
 RESERVED = re.compile(r"(CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9])(\..*)?", re.I)
 
 
@@ -133,12 +136,69 @@ def report_paths(archive):
     return paths
 
 
+class ReportTemplate(HTMLParser):
+    """Recognize the standalone data element emitted by the tested reporters."""
+
+    CDATA_CONTENT_ELEMENTS = (
+        "script", "style", "title", "textarea", "xmp", "iframe", "noembed",
+        "noframes", "noscript",
+    )
+    VOID = frozenset("area base br col embed hr img input link meta param source track wbr".split())
+    CONTAINERS = {"html", "head", "body"}
+    INACTIVE = {"template", "svg", "math", *CDATA_CONTENT_ELEMENTS}
+
+    def __init__(self):
+        super().__init__(convert_charrefs=False)
+        self.tags = []
+        self.collecting = False
+        self.payload = None
+
+    def handle_starttag(self, tag, attrs):
+        require(not self.collecting and len(self.tags) < 128 and tag != "plaintext")
+        if (("id", TEMPLATE_ID) in attrs
+                and self.INACTIVE.isdisjoint(self.tags)):
+            require(all(parent in self.CONTAINERS for parent in self.tags))
+            require(self.payload is None and self.get_starttag_text() == TEMPLATE_OPEN)
+            self.collecting = True
+        if tag not in self.VOID:
+            self.tags.append(tag)
+
+    def handle_startendtag(self, tag, attrs):
+        # HTML ignores the self-closing slash on non-void elements.
+        require(tag in self.VOID and not self.collecting)
+        self.handle_starttag(tag, attrs)
+
+    def handle_endtag(self, tag):
+        if self.collecting:
+            require(tag == "template" and self.payload is not None)
+            self.collecting = False
+        if self.tags and self.tags[-1] == tag:
+            self.tags.pop()
+
+    def handle_data(self, data):
+        if self.collecting:
+            require(self.payload is None and data.startswith(ZIP_PREFIX))
+            self.payload = data[len(ZIP_PREFIX):]
+        elif self.tags and self.tags[-1] == "script":
+            # Script escape states can differ from the standard-library tokenizer.
+            require("<!--" not in data)
+
+    def handle_comment(self, data):
+        require(not self.collecting)
+
+    handle_entityref = handle_comment
+    handle_charref = handle_comment
+    handle_decl = handle_comment
+    handle_pi = handle_comment
+    unknown_decl = handle_comment
+
+
 def parse_html(raw):
-    # Only the data template is read. Nothing is rendered or extracted to disk.
-    require(raw.count(MARKER) == 1)
-    payload, end, _ = raw.partition(MARKER)[2].partition(b"</template>")
-    require(end)
-    data = base64.b64decode(payload, validate=True)
+    # Feed a bounded document with no EOF recovery of incomplete markup.
+    parser = ReportTemplate()
+    parser.feed(raw.decode("utf-8"))
+    require(not parser.rawdata and not parser.collecting and parser.payload is not None)
+    data = base64.b64decode(parser.payload, validate=True)
     require(len(data) <= 4 * MIB)
     # Bound central directory allocation before constructing ZipInfo objects.
     require(data.count(b"PK\x01\x02") <= 512)

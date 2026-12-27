@@ -128,6 +128,36 @@ class Preflight(unittest.TestCase):
         (self.root / "PRIVATE.bin").write_bytes(b"PRIVATE")
         self.check(0)
 
+    def test_inactive_report_templates(self):
+        template = MARKER + self.index.read_bytes().split(MARKER, 1)[1].split(b"</template>", 1)[0]
+        template += b"</template>"
+        wrappers = {
+            "comment": (b"<!--", b"-->"),
+            "unterminated comment": (b"<!--", b""),
+            "script": (b"<script>", b"</script>"),
+            "attribute": (b"<div data-example='", b"'></div>"),
+            "textarea": (b"<textarea>", b"</textarea>"),
+            "noscript": (b"<noscript>", b"</noscript>"),
+            "nested template": (b"<template>", b"</template>"),
+        }
+        for name, (before, after) in wrappers.items():
+            with self.subTest(name=name):
+                self.index.write_bytes(before + template + after)
+                output = self.check()
+                self.assertEqual(output["entry"], "unknown")
+                self.assertEqual(output["attachments"], [])
+
+    def test_active_template_with_inactive_decoys(self):
+        original = self.index.read_bytes()
+        self.index.write_bytes(b"<!--" + original + b"--><script>" + original + b"</script>" + original)
+        self.assertEqual(self.check(0)["entry"], "checked")
+
+    def test_duplicate_active_template(self):
+        original = self.index.read_bytes()
+        for copy in (original, b"<div>" + original + b"</div>"):
+            self.index.write_bytes(original + copy)
+            self.assertEqual(self.check()["entry"], "unknown")
+
     def test_unknown_html(self):
         for markup in [b"<script>PRIVATE</script>", MARKER + b"bad</template>",
                        self.index.read_bytes() * 2, MARKER + b"eA==</template>"]:

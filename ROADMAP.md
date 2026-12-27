@@ -1,6 +1,6 @@
 # ReportCapsule roadmap
 
-Start from `dev` and run `python3 -I tests/test_cli.py`. Try the sample with `python3 -I reportcapsule.py tests/fixtures/complete --html > diagnostic.html`. The README lists the supported input and limits. The order below reflects dependencies. Version numbers beyond 0.3.1 are proposals.
+Start from `dev` and run `python3 -I tests/test_cli.py`. Try the sample with `python3 -I reportcapsule.py tests/fixtures/complete --html > diagnostic.html`. The README lists the supported input and limits. The order below reflects dependencies. Version numbers beyond 0.3.2 are proposals.
 
 ## Done
 
@@ -12,6 +12,8 @@ Start from `dev` and run `python3 -I tests/test_cli.py`. Try the sample with `py
 - [x] **0.3.1** Reject unsupported inline summary attachment shapes. Checked an actual synthetic Playwright Test 1.60.0 multi-file report with one retry. A reduced fixture checks five references in summary order and exact positions after removing a synthetic ZIP placeholder.
 
 - [x] Verified default HTML reports from Playwright Test 1.59.1 alongside 1.60.0. A two-file run checked one binary reference and one inline note. Removing the binary produced exit 1 at the same numbered position. The README records the tested versions.
+
+- [x] **0.3.2** Fixed the false pass from comment-only report metadata. Regression tests cover inactive decoys and ambiguous active copies. The original synthetic reports from Playwright Test 1.59.1 and 1.60.0 still pass attachment inspection.
 
 ## In development
 

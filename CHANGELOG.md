@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.2 (dev prototype)
+
+- Require a standalone Playwright metadata template. A report with metadata only in an HTML comment or other inactive context now returns `unknown`. Reject ambiguous active copies. [Issue #1](https://github.com/Nullary0/ReportCapsule/issues/1)
+
 ## 0.3.1 (dev prototype)
 
 - Reject inconsistent inline attachment records in the summary instead of reporting PASS.

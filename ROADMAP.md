@@ -15,18 +15,19 @@ Start from `dev` and run `python3 -I tests/test_cli.py`. Try the sample with `py
 
 - [x] **0.3.2** Fixed the false pass from comment-only report metadata. Regression tests cover inactive decoys and ambiguous active copies. The original synthetic reports from Playwright Test 1.59.1 and 1.60.0 still pass attachment inspection.
 
-- [x] **0.4.0** Added fixed reasons for unsafe attachments. Missing, invalid relative paths, URLs, reserved names and links are covered across text, JSON and HTML. The findings keep their numbered positions and omit source paths.
+- [x] **0.4.0** Added fixed reasons for unsafe attachments. Missing, invalid relative paths, URLs, reserved names and links are covered across text, JSON and HTML. All 28 tests passed on Linux and Windows. A clean offline Linux wheel install matched the source CLI in all three formats and inspected the original synthetic Playwright Test 1.59.1 and 1.60.0 reports. [Commit](https://github.com/Nullary0/ReportCapsule/commit/848fc375e773b48b35f9e0114f4d62735d0b5722) · [CI](https://github.com/Nullary0/ReportCapsule/actions/runs/52073564824)
+- [x] Documented [opt-in CI sharing](examples/README.md) and exercised the scan step locally on complete, missing and unknown synthetic reports. The hosted upload is unverified.
 
 ## In development
 
-- [ ] **Review the 0.2.0 checkpoint.** Compare the HTML, JSON and text diagnostics on the same complete, missing and unknown samples. Confirm they agree on findings and exit status and review what the HTML omits. Capture any gaps before starting the next implementation.
+The 0.4.0 preview is under review. The diagnostics show statuses, counts, positions and fixed reasons where applicable. They omit source filenames and paths, test titles, report markup, errors, and attachment contents. Counts and positions may still be sensitive.
 
 ## Planned
 
 1. [ ] **Verify more Playwright layouts.** The multi-file 1.60.0 retry fixture is covered in 0.3.1. Maintain the tested version matrix in the README and extend it only with generated fixtures; do not claim trace viewer validation from a synthetic ZIP reference. Add another Playwright version only after repeating the fixture check against it.
-3. [ ] **Validate macOS and the offline HTML.** Run the opt-in macOS GitHub Actions job and verify the actual regression and export steps and test count before listing macOS as verified. Add a repeatable browser smoke check against synthetic HTML for no network requests, readable content at narrow widths and 200% zoom, sensible heading order, and clear status text without color. Keep browser tooling outside the runtime.
-4. [ ] **Evaluate a machine-readable export manifest.** First check whether the existing `--json` output meets the need. If a separate manifest is useful, define a versioned allowlist of numbered findings, counts and omission statuses. Verify the output against the checked references and assert it contains no source paths or payloads. A checksum may cover the emitted diagnostic bytes and detect a changed export. Verifying attachment bytes would require reading them and falls outside this proposal.
-5. [ ] **Document an opt-in CI example.** The [copyable synthetic workflow](examples/README.md) is documented. A hosted synthetic trial is still pending. Run preflight after the test step, preserve failures and retain only generated diagnostics when the owner opts in. Check the artifact listing and confirm that a missing reference does not become a passing job. Require owner review before sharing an artifact.
+2. [ ] **Validate macOS and the offline HTML.** Run the opt-in macOS GitHub Actions job and verify the actual regression and export steps and test count before listing macOS as verified. Add a repeatable browser smoke check against synthetic HTML for no network requests, readable content at narrow widths and 200% zoom, sensible heading order, and clear status text without color. Keep browser tooling outside the runtime.
+3. [ ] **Evaluate a machine-readable export manifest.** First check whether the existing `--json` output meets the need. If a separate manifest is useful, define a versioned allowlist of numbered findings, counts and omission statuses. Verify the output against the checked references and assert it contains no source paths or payloads. A checksum may cover the emitted diagnostic bytes and detect a changed export. Verifying attachment bytes would require reading them and falls outside this proposal.
+4. [ ] **Verify the opt-in CI example in a hosted synthetic trial.** Run preflight after the test step, preserve failures and retain only generated diagnostics when the owner opts in. Check the artifact listing and confirm that a missing reference does not become a passing job. Require owner review before sharing an artifact.
 
 ## Research / validation backlog
 
@@ -37,7 +38,7 @@ Use real public synthetic reports, official Playwright documentation, and explic
 - [ ] **Comparison with existing reporters/sanitizers.** Compare native HTML report, Playwright-reborn, Monocart, trace scrubbers and portable report packages. Choose a narrow preflight gap for existing reports rather than reinventing reporter output or claiming comprehensive privacy redaction.
 - [ ] **Safe artifact manifest and evidence completeness.** Evaluate hashing allowlisted metadata without opening raw attachments; inspect zip bombs, path traversal, symlink handling, duplicate paths and size caps. Build only a bounded manifest that explicitly distinguishes omitted, unchecked and missing files; do not certify assets are safe to share.
 - [ ] **Portable summary UX.** Test the current self-contained HTML diagnostic with tiny screens, keyboard and screen readers; compare text/JSON versus HTML for a QA recipient. Keep output non-executable and private by default. Add no raw traces, DOM snapshots, credentials or screenshots automatically.
-- [ ] **CI integration and real-world demand.** Pilot an opt-in local workflow that audits a synthetic report and attaches only the reviewed diagnostic. Review actual user requests and support cost before adding provider-specific exporters or an installed CLI.
+- [ ] **CI integration and real-world demand.** Pilot an opt-in local workflow that audits a synthetic report and attaches only the reviewed diagnostic. Review actual user requests and support cost before adding provider-specific exporters.
 
 ### Research findings — 27 Dec 2026: opt-in CI diagnostic sharing
 

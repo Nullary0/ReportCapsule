@@ -86,10 +86,15 @@ def file_status(root, path):
         return "unknown", None
 
 
+class InputTooLarge(ValueError):
+    """The input file exceeds the preflight read limit."""
+
+
 def read_limited(path, limit):
     with path.open("rb") as stream:
         raw = stream.read(limit + 1)
-    require(len(raw) <= limit)
+    if len(raw) > limit:
+        raise InputTooLarge
     return raw
 
 
@@ -257,14 +262,23 @@ def inspect(root):
         ("manifest", "reportcapsule.json", MIB, parse_manifest),
     ):
         status, _ = file_status(root, name)
+        if status == "unknown":
+            result[f"{source}_reason"] = "unreadable"
         if source == "manifest" and status == "missing":
             status = "absent"
         if status == "present":
             try:
                 paths = parse(read_limited(root / name, limit))
-            except (OSError, ValueError, TypeError, KeyError, RecursionError,
-                    zipfile.BadZipFile, RuntimeError, EOFError, struct.error, zlib.error):
+            except OSError:
                 status = "unknown"
+                result[f"{source}_reason"] = "unreadable"
+            except InputTooLarge:
+                status = "unknown"
+                result[f"{source}_reason"] = "input_too_large"
+            except (ValueError, TypeError, KeyError, RecursionError, zipfile.BadZipFile,
+                    RuntimeError, EOFError, struct.error, zlib.error):
+                status = "unknown"
+                result[f"{source}_reason"] = "invalid_or_unsupported_metadata"
             else:
                 status = "checked"
                 for number, (path, position) in enumerate(paths, 1):
@@ -294,9 +308,23 @@ def attachment_label(row):
     return label
 
 
+SOURCE_REASONS = {
+    "unreadable": "could not read file",
+    "input_too_large": "file exceeds the read limit",
+    "invalid_or_unsupported_metadata": "invalid or unsupported metadata",
+}
+
+
+def source_label(result, source):
+    status = result[source]
+    reason = result.get(f"{source}_reason")
+    return f"{status} [{SOURCE_REASONS[reason]}]" if reason else status
+
+
 def render(result):
     lines = [f"ReportCapsule {VERSION} | {'PASS' if passed(result) else 'CHECK REQUIRED'}",
-             f"index.html  {result['entry']}    reportcapsule.json  {result['manifest']}"]
+             f"index.html  {source_label(result, 'entry')}    "
+             f"reportcapsule.json  {source_label(result, 'manifest')}"]
     lines.extend(attachment_label(row) for row in result["attachments"])
     lines.append("All source files and attachment contents omitted.")
     lines.append("Human review required before sharing. No secrets were redacted.")
@@ -339,8 +367,8 @@ def render_html(result):
 <section>
 <h2>Report files</h2>
 <ul>
-<li><code>index.html</code> &middot; {escape(result["entry"])}</li>
-<li><code>reportcapsule.json</code> &middot; {escape(result["manifest"])}</li>
+<li><code>index.html</code> &middot; {escape(source_label(result, "entry"))}</li>
+<li><code>reportcapsule.json</code> &middot; {escape(source_label(result, "manifest"))}</li>
 </ul>
 </section>
 <section>

@@ -78,6 +78,13 @@ Exit 0 means the checks passed. Exit 1 means something needs attention. Exit 2 i
 | `inline` | The report includes a body. Its contents are omitted from the diagnostic. |
 | `absent` | There is no optional manifest. |
 
+When a source file is `unknown`, a fixed explanation may identify a read
+failure, a file over the read limit, or invalid or unsupported metadata.
+For a file over the limit, check the sizes below. For a metadata error,
+check the tested report formats or regenerate the report. JSON adds an
+`entry_reason` or `manifest_reason` field when an explanation is available.
+The diagnostic omits parser error details and source content.
+
 Unsafe attachment findings include a fixed explanation in text and HTML. JSON
 adds a `reason` field to those rows, for example `url_reference`,
 `reserved_name` or `filesystem_link`. The finding still has status `unsafe`.

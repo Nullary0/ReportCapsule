@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Explain unknown entrypoint and manifest findings with fixed reasons while omitting source content and parser error details.
+
 ## 0.4.0 (dev prototype)
 
 - Explain unsafe attachment findings with fixed wording in text and HTML and an optional JSON reason code. Statuses and exit codes retain their previous meaning.

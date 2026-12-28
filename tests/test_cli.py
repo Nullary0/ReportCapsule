@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 import zipfile
 
 HERE = Path(__file__).resolve().parent
@@ -157,6 +158,28 @@ class Preflight(unittest.TestCase):
         for copy in (original, b"<div>" + original + b"</div>"):
             self.index.write_bytes(original + copy)
             self.assertEqual(self.check()["entry"], "unknown")
+
+    def test_source_read_error_omits_exception_details(self):
+        inspect = runpy.run_path(str(SCRIPT))["inspect"]
+        with patch.object(Path, "open", side_effect=PermissionError("PRIVATE_PATH")):
+            result = inspect(self.root)
+        self.assertEqual(result["entry"], "unknown")
+        self.assertEqual(result["entry_reason"], "unreadable")
+        self.assertNotIn("PRIVATE_PATH", json.dumps(result))
+
+    def test_unknown_sources_explain_failure_without_input_details(self):
+        self.index.write_text("<p>PRIVATE_MARKUP</p>")
+        self.manifest.write_bytes(b"PRIVATE_MANIFEST" + b"x" * (1024 * 1024))
+        result = self.check()
+        self.assertEqual(result["entry"], "unknown")
+        self.assertEqual(result["entry_reason"], "invalid_or_unsupported_metadata")
+        self.assertEqual(result["manifest"], "unknown")
+        self.assertEqual(result["manifest_reason"], "input_too_large")
+        self.assertEqual(result["attachments"], [])
+        for fmt in ((), ("--html",)):
+            output = self.run_cli(1, *fmt)
+            self.assertIn("unknown [invalid or unsupported metadata]", output)
+            self.assertIn("unknown [file exceeds the read limit]", output)
 
     def test_unknown_html(self):
         for markup in [b"<script>PRIVATE</script>", MARKER + b"bad</template>",

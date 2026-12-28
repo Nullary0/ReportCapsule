@@ -298,6 +298,8 @@ def render(result):
     lines = [f"ReportCapsule {VERSION} | {'PASS' if passed(result) else 'CHECK REQUIRED'}",
              f"index.html  {result['entry']}    reportcapsule.json  {result['manifest']}"]
     lines.extend(attachment_label(row) for row in result["attachments"])
+    if "omitted_attachments" in result:
+        lines.append(f"Present or inline findings hidden: {result['omitted_attachments']}.")
     lines.append("All source files and attachment contents omitted.")
     lines.append("Human review required before sharing. No secrets were redacted.")
     return "\n".join(lines)
@@ -314,6 +316,9 @@ def render_html(result):
         f"<li>{escape(attachment_label(row))}</li>" for row in result["attachments"]
     )
     details = f"<ol>{findings}</ol>" if findings else "<p>No attachment findings.</p>"
+    filtered = ""
+    if "omitted_attachments" in result:
+        filtered = f"<p>Present or inline findings hidden: {result['omitted_attachments']}.</p>\n"
     return f"""<!doctype html>
 <html lang="en">
 <head>
@@ -345,7 +350,7 @@ def render_html(result):
 </section>
 <section>
 <h2>Attachment findings</h2>
-<p>{totals}</p>
+{filtered}<p>{totals}</p>
 {details}
 </section>
 <section>
@@ -366,10 +371,17 @@ def main():
     formats = parser.add_mutually_exclusive_group()
     formats.add_argument("--html", action="store_true", help="Print a static HTML diagnostic")
     formats.add_argument("--json", action="store_true", help="Print numbered findings as JSON")
+    parser.add_argument("--problems-only", action="store_true",
+                        help="Hide present and inline attachment findings")
     parser.add_argument("--version", action="version", version=VERSION)
     args = parser.parse_args()
     result = inspect(args.folder)
     result["passed"] = passed(result)
+    if args.problems_only:
+        rows = result["attachments"]
+        problems = [row for row in rows if row["status"] not in ("present", "inline")]
+        result["attachments"] = problems
+        result["omitted_attachments"] = len(rows) - len(problems)
     if args.html:
         print(render_html(result))
     else:

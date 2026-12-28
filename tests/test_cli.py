@@ -110,6 +110,34 @@ class Preflight(unittest.TestCase):
         self.assertIn("<code>index.html</code> &middot; unknown", html)
         self.assertNotIn("<strong>PASS</strong>", html)
 
+    def test_problems_only_keeps_number_and_exit_status(self):
+        self.asset.unlink()
+        self.manifest_paths(["../PRIVATE", "data/" + self.asset.name])
+        full = self.check()
+        filtered = json.loads(self.run_cli(1, "--problems-only", "--json"))
+        self.assertEqual(filtered["attachments"], [full["attachments"][i] for i in (0, 2, 3)])
+        self.assertEqual(filtered["omitted_attachments"], 1)
+        self.assertEqual(filtered["entry"], full["entry"])
+        self.assertFalse(filtered["passed"])
+        for fmt in ((), ("--html",)):
+            output = self.run_cli(1, "--problems-only", *fmt)
+            self.assertIn("CHECK REQUIRED", output)
+            self.assertIn("Present or inline findings hidden: 1.", output)
+            self.assertIn("manifest #2  missing", output)
+            self.assertNotIn("entry #2", output)
+
+    def test_problems_only_preserves_complete_and_unknown_status(self):
+        checked = json.loads(self.run_cli(0, "--json", "--problems-only"))
+        self.assertEqual(checked["attachments"], [])
+        self.assertEqual(checked["omitted_attachments"], 2)
+        self.assertTrue(checked["passed"])
+        self.index.write_text("<p>unsupported</p>")
+        unknown = json.loads(self.run_cli(1, "--json", "--problems-only"))
+        self.assertEqual(unknown["attachments"], [])
+        self.assertEqual(unknown["omitted_attachments"], 0)
+        self.assertEqual(unknown["entry"], "unknown")
+        self.assertFalse(unknown["passed"])
+
     def test_missing_entry_even_with_manifest(self):
         self.index.unlink()
         self.manifest_paths(["data/" + self.asset.name])

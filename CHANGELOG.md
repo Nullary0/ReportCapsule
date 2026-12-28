@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Add `--problems-only` to hide present and inline findings while keeping their original numbering in the full report.
+
 ## 0.4.0 (dev prototype)
 
 - Explain unsafe attachment findings with fixed wording in text and HTML and an optional JSON reason code. Statuses and exit codes retain their previous meaning.

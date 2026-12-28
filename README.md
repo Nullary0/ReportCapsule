@@ -85,6 +85,19 @@ The explanation omits the original path and any URL or credentials.
 
 Entry positions count from 1 in the embedded `report.json`, in the order of files, tests, results and attachments. A retry can add another result. Manifest numbers count from 1 in your list. The two sources are checked independently, so the same file can appear twice.
 
+### Focus on problems
+
+For a long report, add `--problems-only` to any output format.
+
+```sh
+python3 -I reportcapsule.py "/path/to/playwright-report" --problems-only
+```
+
+The scan still checks every reference. The output hides present and inline
+rows, keeps original finding numbers, and reports the number hidden. JSON
+calls this count `omitted_attachments`. HTML counts are for the displayed
+findings. File statuses and exit codes keep their usual meaning.
+
 ## Check extra files
 
 Optionally add `reportcapsule.json` beside `index.html`. Version 1 accepts exactly these two keys and a list of relative paths.
